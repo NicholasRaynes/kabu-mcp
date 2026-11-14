@@ -27,7 +27,7 @@ export function Login() {
     });
   }, [navigate, redirectPath]);
 
-  const returnUrl = `${window.location.origin}${redirectPath}`;
+  const returnUrl = `${window.location.origin}/auth/confirm?next=${encodeURIComponent(redirectPath)}`;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -66,8 +66,8 @@ export function Login() {
       title={signin ? "Welcome!" : "Create your account"}
       description={
         signin
-          ? "Sign in to connect Kabu MCP to your AI assistant."
-          : "Sign up to connect Kabu MCP to your AI assistant."
+          ? "Sign in to connect Kabu MCP to your AI client."
+          : "Sign up to connect Kabu MCP to your AI client."
       }
       footer={
         <span>
