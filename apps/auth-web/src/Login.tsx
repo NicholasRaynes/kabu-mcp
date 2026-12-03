@@ -17,6 +17,7 @@ export function Login() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,10 @@ export function Login() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    if (mode === "signup" && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "signup") {
@@ -76,7 +81,12 @@ export function Login() {
             type="button"
             variant="link"
             className="h-auto p-0"
-            onClick={() => setMode(signin ? "signup" : "signin")}
+            onClick={() => {
+              setMode(signin ? "signup" : "signin");
+              setConfirmPassword("");
+              setError(null);
+              setNotice(null);
+            }}
           >
             {signin ? "Sign up" : "Sign in"}
           </Button>
@@ -109,6 +119,20 @@ export function Login() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          {!signin && (
+            <Field>
+              <FieldLabel htmlFor="confirm-password">Confirm password</FieldLabel>
+              <Input
+                id="confirm-password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </Field>
+          )}
           <Field>
             <Button type="submit" disabled={busy} className="w-full">
               {busy && <Spinner />}
