@@ -22,9 +22,9 @@ kabu-mcp/
 
 ## Authentication
 
-Over HTTP the server requires a Supabase-issued OAuth token. Supabase's OAuth Server acts as the authorization server (email/password accounts); `apps/auth-web` hosts the login and consent pages. MCP clients discover this automatically and open a browser window to sign in.
+Over HTTP the server requires a Supabase-issued OAuth token. The MCP server itself is the OAuth authorization server that clients see (a FastMCP `OAuthProxy`), so clients show the `BASE_URL` host rather than the Supabase project domain. Sign-in is delegated to Supabase's OAuth Server (email/password accounts); `apps/auth-web` hosts the login and consent pages. MCP clients discover this automatically and open a browser window to sign in.
 
-Setup: create a `.env` in the repo root (untracked) with `SUPABASE_PROJECT_URL`, `SUPABASE_JWT_ALGORITHM`, `BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. There are no fallback values. In Supabase, enable the OAuth Server with Authorization Path `/oauth/consent`, Site URL set to the auth web app origin, and dynamic OAuth apps allowed.
+Setup: create a `.env` in the repo root (untracked) with `SUPABASE_PROJECT_URL`, `SUPABASE_JWT_ALGORITHM`, `BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. `SUPABASE_OAUTH_CLIENT_ID` and `SUPABASE_OAUTH_CLIENT_SECRET` are also required. There are no fallback values. In Supabase, enable the OAuth Server with Authorization Path `/oauth/consent` and Site URL set to the auth web app origin, then register a confidential OAuth app (Authentication > OAuth Apps) whose redirect URI is `${BASE_URL}/auth/callback`; use its client ID and secret for the two variables above. Dynamic OAuth apps are no longer needed.
 
 ## Deploy with Docker
 
