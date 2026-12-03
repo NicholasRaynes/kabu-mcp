@@ -6,7 +6,8 @@ import argparse
 import os
 
 from fastmcp import FastMCP
-from fastmcp.server.auth.providers.supabase import SupabaseProvider
+from fastmcp.server.auth import OAuthProxy
+from fastmcp.server.auth.providers.jwt import JWTVerifier
 
 from src.middleware import JapaneseEquityValidationMiddleware
 from src.tools.company_profile import get_company_profile
@@ -17,16 +18,30 @@ from src.tools.news import search_news
 OAUTH_SCOPES = ["openid", "email", "profile", "offline_access"]
 
 
-class KabuSupabaseProvider(SupabaseProvider):
+class KabuOAuthProxy(OAuthProxy):
     def get_challenge_scopes(self, required_scopes: list[str] | None = None) -> list[str]:
         return list(OAUTH_SCOPES) if required_scopes is None else required_scopes
 
 
-auth = KabuSupabaseProvider(
-    project_url=os.environ["SUPABASE_PROJECT_URL"],
+_supabase_auth_url = os.environ["SUPABASE_PROJECT_URL"].rstrip("/") + "/auth/v1"
+
+# This server acts as the OAuth authorization server that MCP clients see (so clients display
+# BASE_URL's host instead of the Supabase project domain) and delegates the actual sign-in to
+# Supabase's OAuth Server using a pre-registered confidential OAuth app.
+auth = KabuOAuthProxy(
+    upstream_authorization_endpoint=f"{_supabase_auth_url}/oauth/authorize",
+    upstream_token_endpoint=f"{_supabase_auth_url}/oauth/token",
+    upstream_client_id=os.environ["SUPABASE_OAUTH_CLIENT_ID"],
+    upstream_client_secret=os.environ["SUPABASE_OAUTH_CLIENT_SECRET"],
+    token_verifier=JWTVerifier(
+        jwks_uri=f"{_supabase_auth_url}/.well-known/jwks.json",
+        issuer=_supabase_auth_url,
+        algorithm=os.environ["SUPABASE_JWT_ALGORITHM"],
+        audience="authenticated",
+    ),
     base_url=os.environ["BASE_URL"],
-    algorithm=os.environ["SUPABASE_JWT_ALGORITHM"],  # type: ignore[arg-type]
-    scopes_supported=OAUTH_SCOPES,
+    valid_scopes=OAUTH_SCOPES,
+    forward_resource=False,  # Supabase Auth does not support RFC 8707 resource indicators
 )
 
 mcp = FastMCP(
