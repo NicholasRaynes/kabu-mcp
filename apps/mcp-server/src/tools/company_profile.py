@@ -8,14 +8,16 @@ from mcp.types import ToolAnnotations
 
 from src.tools.common import (
     JapaneseEquityIdentifier,
+    equity_header,
+    equity_info,
     get_validated_equity,
+    pick_fields,
 )
 
 
 _PROFILE_FIELDS = {
     "country": "country",
     "exchange": "exchange",
-    "currency": "currency",
     "sector": "sector",
     "industry": "industry",
     "website": "website",
@@ -26,12 +28,9 @@ _PROFILE_FIELDS = {
 }
 
 
-def _is_profile_value(value: Any) -> bool:
-    return isinstance(value, (str, int, float)) and not isinstance(value, bool) and value != ""
-
-
 @tool(
     annotations=ToolAnnotations(title="Get Company Profile", readOnlyHint=True, openWorldHint=True),
+    description="Return available company details for a Japanese listed equity.",
     tags={"company"},
     timeout=30.0,
 )
@@ -39,19 +38,17 @@ async def get_company_profile(
     query: JapaneseEquityIdentifier,
     context: Context,
 ) -> dict[str, Any]:
-    """Return available company details for a Japanese listed equity."""
-    equity = await get_validated_equity(context)
-    info = equity.get("info")
-    info = info if isinstance(info, dict) else {}
+    """Return available company details for a Japanese listed equity.
 
-    profile: dict[str, Any] = {
-        "requested_identifier": query,
-        "symbol": equity.get("symbol"),
-        "name": equity.get("name"),
-        "source_url": f"https://finance.yahoo.com/quote/{equity.get('symbol', '')}",
-    }
-    for output_key, source_key in _PROFILE_FIELDS.items():
-        value = info.get(source_key)
-        if _is_profile_value(value):
-            profile[output_key] = value
+    Arguments:
+        query (str): Company name or Japan stock ticker, validated by the equity middleware.
+        context (Context): Request context carrying the validated equity.
+
+    Returns:
+        dict[str, Any]: Identifiers, source URL and the profile fields Yahoo provides (sector, industry,
+            website, location, employees, business summary).
+    """
+    equity = await get_validated_equity(context)
+    profile = equity_header(query, equity)
+    profile.update(pick_fields(equity_info(equity), _PROFILE_FIELDS))
     return profile

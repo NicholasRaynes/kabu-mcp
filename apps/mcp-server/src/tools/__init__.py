@@ -1,1 +1,1 @@
-"""MCP tools (to be defined)."""
+"""MCP tool modules for the Kabu MCP server."""
