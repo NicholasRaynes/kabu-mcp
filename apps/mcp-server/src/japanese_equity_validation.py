@@ -9,6 +9,8 @@ from typing import Any
 
 import yfinance as yf
 
+from src.cache import get_ticker
+
 
 _TICKER_PATTERN = re.compile(r"^\d{3}[0-9A-Z](?:\.T)?$", re.IGNORECASE)
 
@@ -23,17 +25,38 @@ class EquityValidationUnavailable(RuntimeError):
 
 @dataclass(frozen=True)
 class JapaneseEquity:
+    """A verified Japanese listed equity: its Yahoo symbol, display name and Yahoo info record."""
+
     symbol: str
     name: str
     info: dict[str, Any]
 
 
 def _normalize(value: str) -> str:
+    """Normalize text for case- and width-insensitive comparison.
+
+    Arguments:
+        value (str): Text to normalize.
+
+    Returns:
+        str: NFKC-normalized, case-folded text with whitespace collapsed to single spaces.
+    """
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
 def _verified_equity(symbol: str) -> JapaneseEquity:
-    info = yf.Ticker(symbol).get_info()
+    """Fetch a symbol's Yahoo info and confirm it is a Japanese equity.
+
+    Arguments:
+        symbol (str): Yahoo symbol with the ".T" suffix, e.g. "7203.T".
+
+    Returns:
+        JapaneseEquity: The verified equity with its name and info record.
+
+    Raises:
+        EquityValidationError: If the symbol is not a Japan-based equity.
+    """
+    info = get_ticker(symbol).get_info()
     if _normalize(str(info.get("country") or "")) not in {"japan", "日本"}:
         raise EquityValidationError("Ticker is not a verified Japanese listed equity.")
     if str(info.get("quoteType") or "").upper() != "EQUITY":
@@ -46,7 +69,18 @@ def _verified_equity(symbol: str) -> JapaneseEquity:
 
 
 def resolve_japanese_equity(value: str) -> JapaneseEquity:
-    """Resolve a Japanese stock code or company-name match; reject ambiguity."""
+    """Resolve a Japanese stock code or company name to a single verified equity, rejecting ambiguity.
+
+    Arguments:
+        value (str): Ticker such as "7203" or "7203.T", or a company name, up to 100 characters.
+
+    Returns:
+        JapaneseEquity: The one matching verified equity.
+
+    Raises:
+        EquityValidationError: If the input is empty, too long, unmatched, ambiguous or not Japanese.
+        EquityValidationUnavailable: If the Yahoo lookup fails.
+    """
     query = value.strip()
     if not query or len(query) > 100:
         raise EquityValidationError("Provide a company name or Japanese stock ticker (up to 100 characters).")
